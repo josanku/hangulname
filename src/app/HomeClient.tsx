@@ -1,12 +1,13 @@
 "use client";
 
-import { useState, useEffect, useCallback, useRef } from "react";
+import { Fragment, useState, useEffect, useCallback, useRef } from "react";
 import Image from "next/image";
 import { translations, LANG_LABELS, detectLang, type Lang } from "@/lib/i18n";
 import { ABOUT_CONTENT } from "@/lib/about";
 import FontModal from "@/components/FontModal";
 import FontGallery from "@/components/FontGallery";
 import HangulArtModal from "@/components/HangulArtModal";
+import TotllizName from "@/components/TotllizName";
 import NameCardModal from "@/components/NameCardModal";
 import ShareLinkModal from "@/components/ShareLinkModal";
 import KoreaBackground from "@/components/KoreaBackground";
@@ -161,6 +162,8 @@ export default function HomeClient({ initialName }: { initialName?: string }) {
   const [modalInitialFont, setModalInitialFont] = useState<string | undefined>(undefined);
   const [galleryText, setGalleryText] = useState<string | null>(null);
   const [artText, setArtText] = useState<string | null>(null);
+  // 영문자로 쓴 이름 칸에서 고른 표기. 지금 결과에 없는 표기면 첫 표기를 쓴다
+  const [totllizPick, setTotllizPick] = useState("");
   const [cardData, setCardData] = useState<{ korean: string; original: string; pronun?: string; tagline?: string } | null>(null);
   const [wotd, setWotd] = useState<SoundEntry | null>(null);
   const [isListening, setIsListening] = useState(false);
@@ -355,6 +358,7 @@ export default function HomeClient({ initialName }: { initialName?: string }) {
   };
 
   const t = translations[lang];
+  const hangulOptions = [...new Set(result?.variants.flatMap((v) => v.options ?? []) ?? [])].filter((o) => /^[가-힣 ]+$/.test(o));
 
   const convert = async (override?: string) => {
     const name = (override ?? input).trim();
@@ -897,8 +901,8 @@ export default function HomeClient({ initialName }: { initialName?: string }) {
               const options = v.options ?? [];
               const hasPhonetic = v.phonetic && !options.includes(v.phonetic);
               return (
+                <Fragment key={i}>
                 <div
-                  key={i}
                   className={`w-full rounded-xl px-5 py-5
                     ${i === 0
                       ? "bg-white shadow-lg shadow-violet-200/40 border border-violet-100"
@@ -1008,8 +1012,30 @@ export default function HomeClient({ initialName }: { initialName?: string }) {
                       </svg>
                       {lang === "ko" ? "한글아트" : "Hangul Art"}
                     </button>
+                    {/[가-힣]/.test(options[0] ?? "") && (
+                      <button
+                        onClick={() => {
+                          setTotllizPick(options[0]);
+                          document.getElementById("totlliz-name")?.scrollIntoView({ behavior: "smooth" });
+                          logAction({ type: "totlliz_open", name: options[0], uiLang: lang });
+                        }}
+                        className="col-span-2 text-xs text-violet-600 hover:bg-violet-50 px-3 py-2.5 rounded-lg transition font-medium border border-violet-200 hover:border-violet-600"
+                      >
+                        {lang === "ko" ? "영문자로 쓴 이름 보기" : "See it in English letters"}
+                      </button>
+                    )}
                   </div>
                 </div>
+                {i === 0 && hangulOptions.length > 0 && (
+                  <TotllizName
+                    name={hangulOptions.includes(totllizPick) ? totllizPick : hangulOptions[0]}
+                    options={hangulOptions}
+                    isKo={lang === "ko"}
+                    onPick={setTotllizPick}
+                    onLog={(d) => logAction({ ...d, uiLang: lang })}
+                  />
+                )}
+                </Fragment>
               );
             })}
 
